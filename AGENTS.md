@@ -10,19 +10,19 @@ AI pull-request reviewer, run as a GitHub App. A webhook receives PR events, the
 
 - `backend/` Node 22 + TypeScript (Express, Octokit, Anthropic SDK, Mongoose)
   - `src/github/` webhook and GitHub API, `src/review/` review logic, `src/store/` persistence, `src/api/` dashboard API, `src/queue.ts` job queue, `src/config.ts` env and repo config
-  - `src/demo/` + `npm run demo` run without real GitHub, Anthropic or Mongo
+  - `src/demo/` + `pnpm run demo` run without real GitHub, Anthropic or Mongo
 - `frontend/` React + Vite dashboard (hash routing, client-side)
 - `docs/SETUP.md` GitHub App and API key setup
 - Root `package.json` holds shared tooling (ESLint, Prettier, Husky, commitlint) and shortcut scripts
 
 ## Commands (run from repo root)
 
-- Install: `npm run install:all`
-- Dev: `npm run dev:backend`, `npm run dev:frontend`
-- Check before finishing any change: `npm run lint && npm run typecheck && npm test`
-- Format: `npm run format` (CI runs `format:check`)
-- Coverage: `npm run test:coverage` (floors are enforced; don't lower them)
-- Build: `npm run build`
+- Install: `pnpm run install:all`
+- Dev: `pnpm run dev:backend`, `pnpm run dev:frontend`
+- Check before finishing any change: `pnpm run lint && pnpm run typecheck && pnpm test`
+- Format: `pnpm run format` (CI runs `format:check`)
+- Coverage: `pnpm run test:coverage` (floors are enforced; don't lower them)
+- Build: `pnpm run build`
 
 ## Conventions
 

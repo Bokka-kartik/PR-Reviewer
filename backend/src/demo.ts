@@ -16,6 +16,6 @@ const count = await seedDemoStore(store)
 const webhooks = new Webhooks({ secret: crypto.randomUUID() })
 createApp({ webhooks, store, dashboardToken: TOKEN, log }).listen(PORT, () => {
   console.log(`\nDemo backend running on http://localhost:${PORT} with ${count} fake reviews.`)
-  console.log(`Start the dashboard in another terminal:  npm run dev:frontend`)
+  console.log(`Start the dashboard in another terminal:  pnpm run dev:frontend`)
   console.log(`Then open http://localhost:5173 and sign in with the token:  ${TOKEN}\n`)
 })

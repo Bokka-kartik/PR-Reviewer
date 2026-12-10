@@ -4,9 +4,9 @@
 
 ## How it was checked
 
-- [ ] `npm run lint` and `npm run format:check` pass
-- [ ] `npm run typecheck` passes
-- [ ] `npm test` passes (new behaviour has tests)
+- [ ] `pnpm run lint` and `pnpm run format:check` pass
+- [ ] `pnpm run typecheck` passes
+- [ ] `pnpm test` passes (new behaviour has tests)
 - [ ] Docs updated if behaviour, settings or commands changed
 
 ## Notes for the reviewer

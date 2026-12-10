@@ -10,12 +10,12 @@ Applies to `backend/`. Root `AGENTS.md` rules also apply.
 - `src/api/` dashboard REST API
 - `src/queue.ts` review job queue
 - `src/config.ts` env vars and `.pr-reviewer.yml` parsing
-- `src/demo/` fake GitHub, Anthropic and store for `npm run demo`
+- `src/demo/` fake GitHub, Anthropic and store for `pnpm run demo`
 
 ## Commands (from `backend/`)
 
-- `npm run dev` watch mode (loads `../.env`)
-- `npm test`, `npm run test:coverage`, `npm run typecheck`, `npm run build`
+- `pnpm run dev` watch mode (loads `../.env`)
+- `pnpm test`, `pnpm run test:coverage`, `pnpm run typecheck`, `pnpm run build`
 
 ## Rules
 

@@ -3,7 +3,7 @@
 This guide takes you from a local checkout to the first GitHub review. If you only want to explore the dashboard,
 start with [Demo mode](../README.md#see-it-in-2-minutes-no-accounts-needed) and skip the account setup below.
 
-> **Just want to look around?** Run `npm run install:all` then `npm run demo` and `npm run dev:frontend`. Demo mode needs none of the accounts below (see the README).
+> **Just want to look around?** Run `pnpm run install:all` then `pnpm run demo` and `pnpm run dev:frontend`. Demo mode needs none of the accounts below (see the README).
 
 You need: Docker (or Node 22.12+ and MongoDB), a GitHub account, and an Anthropic API key. Reviews cost API money
 in proportion to diff size, so start with a private or low-traffic test repository. Configure the review restrictions
@@ -50,7 +50,7 @@ or on macOS/Linux: `awk 'NF {printf "%s\\n", $0}' your-app.private-key.pem`
 GitHub must be able to POST to your server. Use a tunnel and paste its URL + `/webhook` into the App's Webhook URL.
 
 - **smee.io** (simple, made for webhooks): create a channel at https://smee.io, then
-  `npx smee-client --url https://smee.io/<channel> --target http://localhost:3001/webhook`
+  `pnpm dlx smee-client --url https://smee.io/<channel> --target http://localhost:3001/webhook`
   and use the smee URL as the Webhook URL.
 - or **cloudflared** / **ngrok**: `ngrok http 3001`, then use `https://<id>.ngrok-free.app/webhook`.
 
@@ -87,15 +87,15 @@ account settings can vary. The author allowlist and label gate are enforced by t
 Without Docker:
 
 ```bash
-npm run install:all        # root tooling + backend + frontend, and sets up the git hooks
+pnpm run install:all        # root tooling + backend + frontend, and sets up the git hooks
 
 # terminal 1 (needs a MongoDB on localhost:27017)
-npm run dev:backend
+pnpm run dev:backend
 # terminal 2
-npm run dev:frontend       # http://localhost:5173
+pnpm run dev:frontend       # http://localhost:5173
 ```
 
-`npm run dev` loads the same `.env` file from the project root, and uses `MONGO_URI` from it, so set it to
+`pnpm run dev` loads the same `.env` file from the project root, and uses `MONGO_URI` from it, so set it to
 `mongodb://localhost:27017/pr-reviewer` (or your own MongoDB) for this mode.
 
 ## 4. Try it

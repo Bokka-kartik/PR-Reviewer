@@ -10,4 +10,4 @@
 *.png binary
 *.jpg binary
 *.ico binary
-package-lock.json -diff
+pnpm-lock.yaml -diff

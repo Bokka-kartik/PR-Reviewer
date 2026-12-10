@@ -16,10 +16,12 @@ and the first review.
 Demo mode runs the real backend with fake reviews, so you can explore the dashboard without a GitHub App, an Anthropic
 key or MongoDB:
 
+Use pnpm 10.34.9 for the commands below.
+
 ```bash
-npm run install:all
-npm run demo            # terminal 1: backend with 40 fake reviews on :3001
-npm run dev:frontend    # terminal 2: dashboard on http://localhost:5173
+pnpm run install:all
+pnpm run demo            # terminal 1: backend with 40 fake reviews on :3001
+pnpm run dev:frontend    # terminal 2: dashboard on http://localhost:5173
 # sign in with the token printed by the demo: demo-token-1234567890
 ```
 
@@ -163,7 +165,7 @@ still records the run.
 
 ## Tests
 
-`npm test` runs both suites (`npm run test:coverage` adds a coverage report and enforces the floors).
+`pnpm test` runs both suites (`pnpm run test:coverage` adds a coverage report and enforces the floors).
 
 **Backend, 99 tests (~92% of statements).** Diff parsing (renames, new/deleted/binary files, multiple hunks, odd
 whitespace), file filtering, chunking, comment validation and dedupe, repo config parsing, the whole review flow with a
@@ -183,13 +185,13 @@ without failing on noise.
 
 | Tool                                         | What it does                                                  |
 | -------------------------------------------- | ------------------------------------------------------------- |
-| ESLint (`npm run lint`)                      | Catches real bugs: unused code, hook misuse, unsafe patterns  |
-| Prettier (`npm run format` / `format:check`) | One code style, no formatting debates                         |
+| ESLint (`pnpm run lint`)                      | Catches real bugs: unused code, hook misuse, unsafe patterns  |
+| Prettier (`pnpm run format` / `format:check`) | One code style, no formatting debates                         |
 | Husky + lint-staged                          | On every commit: fix and format the staged files              |
 | Husky pre-commit                             | Then typecheck and run all tests; a failure blocks the commit |
 | commitlint                                   | Commit messages must follow Conventional Commits (`feat: …`)  |
 
-Hooks install themselves with `npm install` at the repository root (`npm run install:all` does that plus both
+Hooks install themselves with `pnpm install` at the repository root (`pnpm run install:all` does that plus both
 packages). They are a convenience, not a gate: `--no-verify` skips them, so CI runs the same lint, format, typecheck and
 test checks on every push and pull request.
 

@@ -1,6 +1,6 @@
 node_modules
 dist
 coverage
-package-lock.json
+pnpm-lock.yaml
 # Prose is wrapped by hand; keep Prettier out of it.
 *.md

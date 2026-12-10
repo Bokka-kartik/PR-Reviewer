@@ -8,8 +8,8 @@ React + Vite dashboard. Client-side only, hash routing (`#/...`). Served by ngin
 
 ## Commands (from `frontend/`)
 
-- `npm run dev`
-- `npm test`, `npm run test:coverage`, `npm run typecheck`, `npm run build`
+- `pnpm run dev`
+- `pnpm test`, `pnpm run test:coverage`, `pnpm run typecheck`, `pnpm run build`
 
 ## Rules
 

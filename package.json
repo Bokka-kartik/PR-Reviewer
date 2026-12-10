@@ -7,18 +7,18 @@
   },
   "scripts": {
     "prepare": "husky",
-    "install:all": "npm install && npm --prefix backend install && npm --prefix frontend install",
-    "demo": "npm --prefix backend run demo",
-    "dev:backend": "npm --prefix backend run dev",
-    "dev:frontend": "npm --prefix frontend run dev",
+    "install:all": "pnpm install && pnpm --dir backend install && pnpm --dir frontend install",
+    "demo": "pnpm --dir backend run demo",
+    "dev:backend": "pnpm --dir backend run dev",
+    "dev:frontend": "pnpm --dir frontend run dev",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "npm --prefix backend test && npm --prefix frontend test",
-    "test:coverage": "npm --prefix backend run test:coverage && npm --prefix frontend run test:coverage",
-    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck",
-    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test": "pnpm --dir backend test && pnpm --dir frontend test",
+    "test:coverage": "pnpm --dir backend run test:coverage && pnpm --dir frontend run test:coverage",
+    "typecheck": "pnpm --dir backend run typecheck && pnpm --dir frontend run typecheck",
+    "build": "pnpm --dir backend run build && pnpm --dir frontend run build",
     "clean": "node -e \"for (const d of ['backend/node_modules','backend/dist','frontend/node_modules','frontend/dist']) require('fs').rmSync(d, { recursive: true, force: true })\""
   },
   "lint-staged": {
@@ -40,5 +40,6 @@
     "lint-staged": "^17.6.0",
     "prettier": "^3.9.9",
     "typescript-eslint": "^8.71.0"
-  }
+  },
+  "packageManager": "pnpm@10.34.9"
 }

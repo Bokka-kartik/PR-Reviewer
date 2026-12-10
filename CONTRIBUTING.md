@@ -3,9 +3,9 @@
 ## Get set up
 
 ```bash
-npm run install:all     # root tooling + backend + frontend, and installs the git hooks
-npm run demo            # backend with fake data, no accounts needed
-npm run dev:frontend    # dashboard on http://localhost:5173
+pnpm run install:all     # root tooling + backend + frontend, and installs the git hooks
+pnpm run demo            # backend with fake data, no accounts needed
+pnpm run dev:frontend    # dashboard on http://localhost:5173
 ```
 
 Node 22.13 or newer is required. To run against a real GitHub App, follow [docs/SETUP.md](docs/SETUP.md).
@@ -16,10 +16,10 @@ The git hooks do most of this for you on every commit: they format and lint the 
 tests. To run the same checks yourself:
 
 ```bash
-npm run lint
-npm run format:check
-npm run typecheck
-npm test
+pnpm run lint
+pnpm run format:check
+pnpm run typecheck
+pnpm test
 ```
 
 ## Commit messages
