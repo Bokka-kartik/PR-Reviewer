@@ -7,7 +7,7 @@ import type { GitHubClient } from './client.js'
 /** The part of a pull_request webhook payload this app reads. */
 export interface PullRequestPayload {
   installation?: { id: number }
-  repository: { name: string; owner: { login: string } }
+  repository: { name: string; owner: { login: string }; default_branch: string }
   pull_request: {
     number: number
     title: string
@@ -15,6 +15,7 @@ export interface PullRequestPayload {
     html_url: string
     draft?: boolean
     head: { sha: string }
+    base?: { ref: string; sha: string }
     user: { login: string; type: string } | null
     labels?: { name: string }[]
   }
@@ -27,11 +28,13 @@ export function toPullRequestRef(payload: PullRequestPayload): PullRequestRef {
     repo: payload.repository.name,
     number: pr.number,
     headSha: pr.head.sha,
+    // A PR can target a contributor-controlled branch. Only trust the default branch snapshot.
+    baseSha: pr.base?.ref && pr.base.ref === payload.repository.default_branch ? pr.base.sha : null,
     title: pr.title,
     body: pr.body ?? '',
     url: pr.html_url,
     draft: pr.draft ?? false,
-    author: pr.user?.login ?? 'unknown',
+    author: pr.user?.login ?? '',
     authorIsBot: pr.user?.type === 'Bot',
     labels: (pr.labels ?? []).map((l) => l.name),
   }

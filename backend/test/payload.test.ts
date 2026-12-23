@@ -3,7 +3,7 @@ import { toPullRequestRef, type PullRequestPayload } from '../src/github/webhook
 
 const payload = (over: Partial<PullRequestPayload['pull_request']> = {}): PullRequestPayload => ({
   installation: { id: 42 },
-  repository: { name: 'widgets', owner: { login: 'acme' } },
+  repository: { name: 'widgets', owner: { login: 'acme' }, default_branch: 'dev' },
   pull_request: {
     number: 7,
     title: 'Add host support',
@@ -11,6 +11,7 @@ const payload = (over: Partial<PullRequestPayload['pull_request']> = {}): PullRe
     html_url: 'https://github.com/acme/widgets/pull/7',
     draft: true,
     head: { sha: 'sha-1' },
+    base: { ref: 'dev', sha: 'b'.repeat(40) },
     user: { login: 'kartik', type: 'User' },
     labels: [{ name: 'bug' }, { name: 'no-ai-review' }],
     ...over,
@@ -24,6 +25,7 @@ describe('toPullRequestRef', () => {
       repo: 'widgets',
       number: 7,
       headSha: 'sha-1',
+      baseSha: 'b'.repeat(40),
       title: 'Add host support',
       body: 'Body text',
       url: 'https://github.com/acme/widgets/pull/7',
@@ -36,7 +38,7 @@ describe('toPullRequestRef', () => {
 
   it('copes with missing optional fields', () => {
     const ref = toPullRequestRef(payload({ body: null, draft: undefined, user: null, labels: undefined }))
-    expect(ref).toMatchObject({ body: '', draft: false, author: 'unknown', authorIsBot: false, labels: [] })
+    expect(ref).toMatchObject({ body: '', draft: false, author: '', authorIsBot: false, labels: [] })
   })
 
   it('recognises bot authors', () => {

@@ -23,6 +23,7 @@ const deps = (over: Partial<ReviewDeps> = {}): ReviewDeps => ({
   store,
   log: silentLogger,
   maxDiffChars: 300_000,
+  allowedAuthors: ['KARTIK'],
   ...over,
 })
 
@@ -79,6 +80,19 @@ describe('reviewPullRequest', () => {
     expect(llm.inputs).toHaveLength(1)
   })
 
+  it('keeps a posted review completed on redelivery even if the store cannot read it back', async () => {
+    store.get = async () => {
+      throw new Error('read unavailable')
+    }
+
+    const record = await reviewPullRequest(pr(), deps())
+    const again = await reviewPullRequest(pr(), deps())
+
+    expect(record?.status).toBe('completed')
+    expect(again).toBeNull()
+    expect(github.created).toHaveLength(1)
+  })
+
   it('does not repeat a comment on a later push of the same pull request', async () => {
     await reviewPullRequest(pr({ headSha: 'sha-1' }), deps())
     const second = await reviewPullRequest(pr({ headSha: 'sha-2' }), deps())
@@ -105,10 +119,25 @@ describe('reviewPullRequest', () => {
   })
 
   describe('skipping', () => {
+    it.each([{ allowedAuthors: undefined }, { allowedAuthors: [] }, { allowedAuthors: ['other'] }])(
+      'requires an explicit author match with %j even with the required label',
+      async ({ allowedAuthors }) => {
+        const record = await reviewPullRequest(
+          pr({ labels: ['review'] }),
+          deps({ allowedAuthors, requireLabel: 'review' }),
+        )
+        expect(record?.status).toBe('skipped')
+        expect(github.diffCalls).toBe(0)
+        expect(llm.inputs).toHaveLength(0)
+        expect(github.created).toHaveLength(0)
+      },
+    )
+
     it.each([
       ['a draft', pr({ draft: true }), 'draft'],
       ['a bot author', pr({ authorIsBot: true }), 'bot'],
       ['the no-ai-review label', pr({ labels: ['bug', 'no-ai-review'] }), 'no-ai-review'],
+      ['a mixed-case opt-out label', pr({ labels: ['No-AI-Review'] }), 'no-ai-review'],
     ])('skips %s without calling the model', async (_name, ref, reason) => {
       const record = await reviewPullRequest(ref, deps())
 
@@ -149,6 +178,19 @@ describe('reviewPullRequest', () => {
   })
 
   describe('repo config', () => {
+    it('only takes maintainer instructions and focus from the base commit', async () => {
+      github.getFile = async (_owner, _repo, _path, ref) =>
+        ref === 'b'.repeat(40)
+          ? 'instructions: Base policy\nfocus: [Base focus]'
+          : 'instructions: Head policy\nfocus: [Head focus]'
+      await reviewPullRequest(pr(), deps())
+
+      const system = llm.inputs[0]!.system
+      expect(system).toContain('Base policy')
+      expect(system).toContain('Base focus')
+      expect(system).not.toMatch(/Head policy|Head focus/)
+    })
+
     it('applies ignore patterns, focus areas and severity threshold', async () => {
       github = fakeGitHub({
         configFile: ['ignore: ["src/new.ts"]', 'focus: [security]', 'minSeverity: critical'].join('\n'),
@@ -204,6 +246,18 @@ describe('reviewPullRequest', () => {
   })
 
   describe('failures', () => {
+    it('does not mark a partial review clean when the other chunks return no findings', async () => {
+      llm = fakeLlm((_input, call) => {
+        if (call === 1) throw new Error('incomplete response')
+        return { comments: [], usage }
+      })
+      const record = await reviewPullRequest(pr(), deps({ maxChunkChars: 250 }))
+      expect(llm.inputs.length).toBeGreaterThan(1)
+      expect(record?.status).toBe('failed')
+      expect(github.created).toHaveLength(0)
+      expect((await reviewPullRequest(pr(), deps()))?.status).toBe('completed')
+    })
+
     it('records a failure when every model call fails, and can be retried', async () => {
       llm = fakeLlm(() => {
         throw new Error('model down')

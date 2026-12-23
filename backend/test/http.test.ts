@@ -15,7 +15,7 @@ function pullRequestPayload(action: string, over: Record<string, unknown> = {}) 
   return {
     action,
     installation: { id: 42 },
-    repository: { name: 'widgets', owner: { login: 'acme' } },
+    repository: { name: 'widgets', owner: { login: 'acme' }, default_branch: 'dev' },
     pull_request: {
       number: 7,
       title: 'Add host support',
@@ -23,6 +23,7 @@ function pullRequestPayload(action: string, over: Record<string, unknown> = {}) 
       html_url: 'https://github.com/acme/widgets/pull/7',
       draft: false,
       head: { sha: 'sha-1' },
+      base: { ref: 'dev', sha: 'b'.repeat(40) },
       user: { login: 'kartik', type: 'User' },
       labels: [],
       ...over,
@@ -56,6 +57,7 @@ beforeEach(() => {
       store,
       log: silentLogger,
       maxDiffChars: 300_000,
+      allowedAuthors: ['kartik'],
     },
     queue,
     log: silentLogger,
@@ -92,6 +94,37 @@ describe('POST /webhook', () => {
     await queue.onIdle()
     expect(github.created).toHaveLength(1)
   })
+
+  it('uses the signed default-branch base policy for a fork and posts on the head', async () => {
+    const reads: string[][] = []
+    github.getFile = async (...args) => {
+      reads.push(args)
+      return args[3] === 'b'.repeat(40) ? null : 'enabled: false'
+    }
+    const head = { sha: 'sha-1', repo: { name: 'fork', owner: { login: 'other' } } }
+    await deliver('pull_request', pullRequestPayload('opened', { head }))
+    await queue.onIdle()
+
+    expect(reads).toEqual([['acme', 'widgets', '.pr-reviewer.yml', 'b'.repeat(40)]])
+    expect(github.created[0]?.commitId).toBe('sha-1')
+  })
+
+  it.each([undefined, { ref: 'dev', sha: 'topic' }, { ref: 'topic', sha: 'c'.repeat(40) }])(
+    'skips a missing or untrusted base %j before reading repository content',
+    async (base) => {
+      let reads = 0
+      github.getFile = async () => {
+        reads++
+        return null
+      }
+      await deliver('pull_request', pullRequestPayload('opened', { base }))
+      await queue.onIdle()
+      expect((await store.recent(1))[0]?.status).toBe('skipped')
+      expect(reads).toBe(0)
+      expect(github.diffCalls).toBe(0)
+      expect(github.created).toHaveLength(0)
+    },
+  )
 
   it('ignores actions it does not care about', async () => {
     expect((await deliver('pull_request', pullRequestPayload('closed'))).status).toBe(202)

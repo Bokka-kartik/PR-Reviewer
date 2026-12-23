@@ -59,14 +59,21 @@ describe('AnthropicReviewer', () => {
     expect((await reviewer.review({ system: 's', user: 'u' })).comments).toEqual([])
   })
 
-  it('treats a response without a usable tool call as no findings instead of crashing', async () => {
-    const noTool = reviewerReturning(message([{ type: 'text', text: 'Looks fine.' }]))
-    expect((await noTool.reviewer.review({ system: 's', user: 'u' })).comments).toEqual([])
-
-    const badShape = reviewerReturning(
-      message([{ type: 'tool_use', id: 'tu_1', name: 'submit_review', input: { comments: 'oops' } }]),
-    )
-    expect((await badShape.reviewer.review({ system: 's', user: 'u' })).comments).toEqual([])
+  const tool = { type: 'tool_use', id: 'tu_1', name: 'submit_review', input: { comments: [] } }
+  it.each([
+    ['truncation with a plausible tool', { ...message([tool]), stop_reason: 'max_tokens' }],
+    ['truncation without a tool', { ...message([]), stop_reason: 'max_tokens' }],
+    ['missing stop reason', { ...message([tool]), stop_reason: null }],
+    ['refusal', { ...message([tool]), stop_reason: 'refusal' }],
+    ['text only', message([{ type: 'text', text: 'Looks fine.' }])],
+    ['different tool', message([{ ...tool, name: 'other' }])],
+    ['multiple submissions', message([tool, { ...tool, id: 'tu_2' }])],
+    ['missing comments', message([{ ...tool, input: {} }])],
+    ['invalid list', message([{ ...tool, input: { comments: 'oops' } }])],
+    ['incomplete finding', message([{ ...tool, input: { comments: [{ path: 'a.ts' }] } }])],
+  ])('rejects %s instead of reporting a clean review', async (_reason, response) => {
+    const { reviewer } = reviewerReturning(response)
+    await expect(reviewer.review({ system: 's', user: 'u' })).rejects.toThrow(/incomplete/i)
   })
 
   it('surfaces API errors so the orchestrator can count the chunk as failed', async () => {

@@ -1,5 +1,9 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { z } from 'zod'
 import type { LlmReviewInput, LlmReviewOutput, LlmReviewer } from './types.js'
+import { rawCommentSchema } from './validate.js'
+
+const submission = z.object({ comments: z.array(rawCommentSchema) })
 
 const SUBMIT_REVIEW_TOOL = {
   name: 'submit_review',
@@ -50,12 +54,16 @@ export class AnthropicReviewer implements LlmReviewer {
       messages: [{ role: 'user', content: input.user }],
     })
 
-    const toolUse = response.content.find((block) => block.type === 'tool_use')
-    const payload = toolUse && toolUse.type === 'tool_use' ? (toolUse.input as { comments?: unknown }) : undefined
-    const comments = Array.isArray(payload?.comments) ? payload.comments : []
+    const calls = response.content.filter((block) => block.type === 'tool_use')
+    const call = calls[0]
+    if (response.stop_reason !== 'tool_use' || calls.length !== 1 || call?.name !== SUBMIT_REVIEW_TOOL.name)
+      throw new Error('incomplete review: expected one finished submit_review call')
+
+    const result = submission.safeParse(call.input)
+    if (!result.success) throw new Error('incomplete review: invalid submit_review input')
 
     return {
-      comments,
+      comments: result.data.comments,
       usage: {
         inputTokens: response.usage.input_tokens,
         outputTokens: response.usage.output_tokens,
