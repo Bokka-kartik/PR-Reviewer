@@ -4,7 +4,7 @@ import { commentableLines } from './diff.js'
 import type { RepoConfig } from './repoConfig.js'
 import { SEVERITY_RANK, type FileDiff, type ReviewComment } from './types.js'
 
-const rawCommentSchema = z.object({
+export const rawCommentSchema = z.object({
   path: z.string().min(1),
   line: z.number().int().positive(),
   severity: z.enum(['critical', 'warning', 'suggestion']),
@@ -34,8 +34,7 @@ export function validateComments(
 ): ValidationResult {
   const lineSets = new Map(files.map((f) => [f.path, commentableLines(f)]))
   const dropped = { invalid: 0, offDiff: 0, duplicate: 0, belowSeverity: 0, overLimit: 0 }
-  const seen = new Set(alreadyPosted)
-  const accepted: ReviewComment[] = []
+  const byFingerprint = new Map<string, ReviewComment>()
 
   for (const item of raw) {
     const parsed = rawCommentSchema.safeParse(item)
@@ -53,16 +52,20 @@ export function validateComments(
       continue
     }
     const fp = fingerprint(c.path, c.body)
-    if (seen.has(fp)) {
+    if (alreadyPosted.has(fp)) {
       dropped.duplicate++
       continue
     }
-    seen.add(fp)
-    accepted.push({ ...c, fingerprint: fp })
+    const previous = byFingerprint.get(fp)
+    if (previous) {
+      dropped.duplicate++
+      if (SEVERITY_RANK[previous.severity] >= SEVERITY_RANK[c.severity]) continue
+    }
+    byFingerprint.set(fp, { ...c, fingerprint: fp })
   }
 
   // Most important first, then by position, so the limit keeps the best comments.
-  accepted.sort(
+  const accepted = [...byFingerprint.values()].sort(
     (a, b) => SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] || a.path.localeCompare(b.path) || a.line - b.line,
   )
   dropped.overLimit = Math.max(0, accepted.length - config.maxComments)

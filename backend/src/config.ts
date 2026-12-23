@@ -15,7 +15,7 @@ const schema = z.object({
   MAX_DIFF_CHARS: z.coerce.number().int().positive().default(300_000),
   // How many PRs are reviewed at the same time.
   REVIEW_CONCURRENCY: z.coerce.number().int().positive().default(2),
-  // Optional comma-separated list of GitHub usernames permitted for AI review.
+  // Comma-separated trusted GitHub authors. Empty disables automatic reviews.
   ALLOWED_AUTHORS: z
     .string()
     .default('')

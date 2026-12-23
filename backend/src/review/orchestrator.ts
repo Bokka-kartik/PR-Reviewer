@@ -14,6 +14,8 @@ export interface PullRequestRef {
   repo: string
   number: number
   headSha: string
+  /** Signed default-branch base revision, or null for an untrusted target. */
+  baseSha: string | null
   title: string
   body: string
   url: string
@@ -34,7 +36,7 @@ export interface ReviewDeps {
   maxChunkChars?: number
   /** Model calls in flight at once for one PR. */
   chunkConcurrency?: number
-  /** Empty means any non-bot author is allowed. GitHub usernames are case-insensitive. */
+  /** Empty or missing disables automatic review. GitHub usernames are case-insensitive. */
   allowedAuthors?: string[]
   /** When set, the pull request must carry this label before model calls are made. */
   requireLabel?: string
@@ -64,7 +66,7 @@ export async function reviewPullRequest(pr: PullRequestRef, deps: ReviewDeps): P
   const finish = async (patch: Parameters<ReviewStore['update']>[1]) => {
     const finished = { ...patch, finishedAt: new Date(), durationMs: Date.now() - started }
     await store.update(record.id, finished)
-    return (await store.get(record.id)) ?? { ...record, ...finished }
+    return { ...record, ...finished }
   }
 
   try {
@@ -73,15 +75,15 @@ export async function reviewPullRequest(pr: PullRequestRef, deps: ReviewDeps): P
       return finish({ status: 'skipped', skipReason: reason })
     }
 
-    const allowedAuthors = deps.allowedAuthors?.map((author) => author.toLowerCase()) ?? []
-    if (allowedAuthors.length > 0 && !allowedAuthors.includes(pr.author.toLowerCase()))
-      return await skip(`author ${pr.author} is not authorized for AI review`)
     if (pr.authorIsBot) return await skip('pull request is from a bot')
+    if (!pr.author || !deps.allowedAuthors?.some((author) => author.toLowerCase() === pr.author.toLowerCase()))
+      return await skip(`author ${pr.author} is not authorized for AI review`)
     if (deps.requireLabel && !pr.labels.some((label) => label.toLowerCase() === deps.requireLabel!.toLowerCase()))
       return await skip(`missing required label ${deps.requireLabel}`)
-    if (pr.labels.includes(SKIP_LABEL)) return await skip(`labelled ${SKIP_LABEL}`)
+    if (pr.labels.some((label) => label.toLowerCase() === SKIP_LABEL)) return await skip(`labelled ${SKIP_LABEL}`)
 
-    const configText = await deps.github.getFile(pr.owner, pr.repo, CONFIG_PATH, pr.headSha)
+    if (!pr.baseSha || !/^[0-9a-f]{40}$/i.test(pr.baseSha)) return await skip('missing trusted default-branch base')
+    const configText = await deps.github.getFile(pr.owner, pr.repo, CONFIG_PATH, pr.baseSha)
     const { config, warning } = parseRepoConfig(configText)
     if (!config.enabled) return await skip(`disabled in ${CONFIG_PATH}`)
     if (pr.draft && !config.reviewDrafts) return await skip('draft pull request')
@@ -106,6 +108,16 @@ export async function reviewPullRequest(pr: PullRequestRef, deps: ReviewDeps): P
     if (failedChunks === chunks.length) throw new Error('every model call failed')
 
     const validation = validateComments(raw, reviewable, config, alreadyPosted)
+    if (failedChunks > 0 && validation.comments.length === 0) {
+      return await finish({
+        status: 'failed',
+        error: 'Incomplete review: some model calls failed and no findings could be posted',
+        chunks: chunks.length,
+        droppedChunks,
+        model: deps.llm.model,
+        ...usage,
+      })
+    }
     const summary = buildSummary({
       files: reviewable.length,
       skippedFiles: skipped.length,

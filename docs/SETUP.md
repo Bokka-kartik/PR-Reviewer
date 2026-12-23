@@ -68,17 +68,16 @@ docker compose up --build
 
 ### Restrict review triggers
 
-Set these optional values in `.env` before starting the backend:
+Set `ALLOWED_AUTHORS` in `.env` before starting the backend. `REQUIRE_LABEL` is optional.
 
 ```dotenv
 ALLOWED_AUTHORS=your-github-username
 REQUIRE_LABEL=trigger-review
 ```
 
-`ALLOWED_AUTHORS` is a comma-separated list of GitHub usernames. It is empty by default, which allows every non-bot
-author. With the example above, pull requests from other authors are skipped before fetching repository content or
-calling Claude. `REQUIRE_LABEL` makes the label mandatory and starts a review when that label is added. Leave it unset
-for automatic reviews when a pull request is opened or updated. You can use either setting alone or both together.
+List trusted GitHub usernames separated by commas in `ALLOWED_AUTHORS`. Missing or empty lists disable automatic
+reviews. Only listed non-bot authors targeting the default branch are eligible. Protect the default branch. The app reads policy
+from the base commit identified by the signed webhook. `REQUIRE_LABEL` adds a further check and triggers review on labeling.
 
 In the Anthropic Console, review the organization/workspace spend limits and usage reporting available to your account.
 Treat configured limits as an additional safeguard and verify their behavior in your Console; billing limits and
@@ -102,7 +101,7 @@ npm run dev:frontend       # http://localhost:5173
 
 1. In an installed repository, create a branch, change a few lines (introduce an obvious bug, e.g. an unchecked
    `null`), and open a pull request.
-2. If `REQUIRE_LABEL` is set, add that label to the PR. If `ALLOWED_AUTHORS` is set, the PR author must be on the list.
+2. Target the default branch as a listed author. If `REQUIRE_LABEL` is set, add that label to the PR.
 3. Within a minute or so, a review with inline comments appears on the PR, and a row appears in the dashboard.
 4. Optional: add `.pr-reviewer.yml` to the repo root to tune it (see README).
 

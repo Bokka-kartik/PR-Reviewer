@@ -62,6 +62,17 @@ describe('validateComments', () => {
     expect(fingerprint('a.ts', 'x')).not.toBe(fingerprint('b.ts', 'x'))
   })
 
+  it('keeps the highest severity duplicate before applying the comment limit', () => {
+    const raw = [
+      comment({ severity: 'suggestion' }),
+      comment({ body: 'Another issue.' }),
+      comment({ severity: 'critical', line: 13 }),
+    ]
+    const { comments, dropped } = validateComments(raw, files, { ...config, maxComments: 1 }, none)
+    expect(comments).toMatchObject([{ severity: 'critical', line: 13 }])
+    expect(dropped).toMatchObject({ duplicate: 1, overLimit: 1 })
+  })
+
   it('filters by minimum severity', () => {
     const { comments, dropped } = validateComments(
       [comment({ severity: 'suggestion' }), comment({ line: 13, body: 'b', severity: 'warning' })],

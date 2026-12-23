@@ -70,7 +70,11 @@ flowchart LR
 
 ## Repo settings: `.pr-reviewer.yml`
 
-Optional file at the root of a reviewed repository (all keys optional):
+Automatic reviews only run for PRs targeting the repository's default branch. The app reads this optional
+file from the exact base commit in the signed webhook. A PR cannot change its own policy. Protect the default
+branch and review policy edits before merging. Missing or invalid base revisions skip review.
+
+All keys are optional.
 
 ```yaml
 enabled: true
@@ -87,17 +91,15 @@ Adding the label `no-ai-review` to a pull request skips it. Pull requests from b
 
 ## Control which pull requests use Claude
 
-By default, any non-bot pull request in an installed repository can trigger a review. For a personal installation,
-restrict reviews by setting `ALLOWED_AUTHORS` in `.env` to your GitHub username (or a comma-separated list of
-usernames). For example:
+Automatic review is disabled until you set `ALLOWED_AUTHORS` in `.env` to a comma-separated list of trusted
+GitHub usernames.
 
 ```dotenv
 ALLOWED_AUTHORS=your-github-username
 ```
 
 Usernames are matched without regard to capitalization. A pull request from anyone outside the list is recorded as
-skipped before repository files or the diff are fetched, and Claude is not called. Leave this variable empty to allow
-all authors.
+skipped before repository files or the diff are fetched, and Claude is not called. An empty list disables reviews.
 
 You can also require a label:
 
@@ -106,9 +108,7 @@ REQUIRE_LABEL=trigger-review
 ```
 
 Only pull requests carrying that label are reviewed. Adding the label triggers a review; later pushes trigger another
-review while the label remains. Label permission depends on your repository's GitHub settings and roles, so use the
-author allowlist as an additional restriction when only selected contributors should incur model usage. Both settings
-can be enabled together.
+review while the label remains. The label cannot override the author or target branch checks.
 
 ## Design decisions and trade-offs
 
@@ -144,8 +144,9 @@ repeated. There is a total budget (`MAX_DIFF_CHARS`); chunks beyond it are dropp
 silently reviewing part of the change. Chunks are reviewed in parallel (3 at a time). Trade-off: the model sees
 one chunk at a time, so it can miss problems that span chunks.
 
-**Partial failure.** If some chunks fail (rate limit, outage) the rest still produce a review and the summary
-names the gap. Only if every call fails is the review marked failed (and it can be retried on redelivery).
+**Partial failure.** Truncated replies and invalid or missing tool submissions count as failed chunks.
+An explicit empty list in a completed submission is valid. If any chunk fails and there are no findings to post,
+the review fails and can be retried on redelivery. Otherwise the app posts the available findings and notes the gap.
 
 **Dashboard auth.** One shared bearer token, compared in constant time. Simple and honest for a single-team tool;
 it is not per-user auth. The token is kept in `sessionStorage`, so it goes away when the tab closes.

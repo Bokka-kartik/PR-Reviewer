@@ -73,6 +73,7 @@ export function pr(overrides: Partial<PullRequestRef> = {}): PullRequestRef {
     repo: 'widgets',
     number: 7,
     headSha: 'sha-1',
+    baseSha: 'b'.repeat(40),
     title: 'Add host support',
     body: 'Lets you choose the listen host.',
     url: 'https://github.com/acme/widgets/pull/7',
