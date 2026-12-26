@@ -8,7 +8,8 @@ export interface ReviewCommentInput {
 
 /** The few GitHub operations the reviewer needs. Faked in tests. */
 export interface GitHubClient {
-  getDiff(owner: string, repo: string, pullNumber: number): Promise<string>
+  getRevision(owner: string, repo: string, pullNumber: number): Promise<{ baseSha: string; headSha: string }>
+  getDiff(owner: string, repo: string, baseSha: string, headSha: string): Promise<string>
   /** Returns null when the file does not exist at that ref. */
   getFile(owner: string, repo: string, path: string, ref: string): Promise<string | null>
   createReview(params: {
@@ -23,14 +24,21 @@ export interface GitHubClient {
 
 export function githubClient(octokit: Octokit): GitHubClient {
   return {
-    async getDiff(owner, repo, pullNumber) {
-      const res = await octokit.request('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
+    async getRevision(owner, repo, pullNumber) {
+      const { data } = await octokit.rest.pulls.get({ owner, repo, pull_number: pullNumber })
+      return { baseSha: data.base.sha, headSha: data.head.sha }
+    },
+
+    async getDiff(owner, repo, baseSha, headSha) {
+      // A PR-number diff can change between the revision check and this request.
+      const { data } = await octokit.request('GET /repos/{owner}/{repo}/compare/{basehead}', {
         owner,
         repo,
-        pull_number: pullNumber,
+        basehead: `${baseSha}...${headSha}`,
         headers: { accept: 'application/vnd.github.diff' },
       })
-      return res.data as unknown as string
+      if (typeof data !== 'string') throw new Error('Expected a text diff from GitHub')
+      return data
     },
 
     async getFile(owner, repo, path, ref) {

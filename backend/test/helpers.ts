@@ -14,6 +14,7 @@ export interface CreatedReview {
 
 export interface FakeGitHub extends GitHubClient {
   created: CreatedReview[]
+  revision: { baseSha: string; headSha: string }
   diffCalls: number
   /** Content of .pr-reviewer.yml, or null when the repo has none. */
   configFile: string | null
@@ -25,6 +26,10 @@ export interface FakeGitHub extends GitHubClient {
 export function fakeGitHub(overrides: Partial<Pick<FakeGitHub, 'diff' | 'configFile'>> = {}): FakeGitHub {
   const fake: FakeGitHub = {
     created: [],
+    revision: { baseSha: 'b'.repeat(40), headSha: 'sha-1' },
+    async getRevision() {
+      return { ...fake.revision }
+    },
     diffCalls: 0,
     configFile: overrides.configFile ?? null,
     diff: overrides.diff ?? SAMPLE_DIFF,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { silentLogger } from '../src/log.js'
 import { reviewPullRequest, type ReviewDeps } from '../src/review/orchestrator.js'
 import { MemoryReviewStore } from '../src/store/memory.js'
@@ -71,6 +71,52 @@ describe('reviewPullRequest', () => {
     expect(user).not.toContain('logo.png')
   })
 
+  it.each(['allowedAuthors', 'requireLabel'])('checks %s before reading from GitHub', async (gate) => {
+    const options = gate === 'allowedAuthors' ? { allowedAuthors: ['other'] } : { requireLabel: 'approved' }
+    const read = vi.spyOn(github, 'getRevision')
+    const policy = vi.spyOn(github, 'getFile')
+    expect((await reviewPullRequest(pr(), deps(options)))!.status).toBe('skipped')
+    expect(read).not.toHaveBeenCalled()
+    expect(policy).not.toHaveBeenCalled()
+    expect(github.diffCalls).toBe(0)
+    expect(llm.inputs).toHaveLength(0)
+  })
+
+  it.each([{ headSha: 'sha-2' }, { baseSha: 'c'.repeat(40) }])('skips a stale queued revision %o', async (change) => {
+    Object.assign(github.revision, change)
+    const record = await reviewPullRequest(pr(), deps())
+
+    expect(record!.status).toBe('skipped')
+    expect(github.diffCalls).toBe(0)
+    expect(llm.inputs).toHaveLength(0)
+    expect(github.created).toHaveLength(0)
+  })
+
+  it('compares the exact revision and skips publication after a second push during review', async () => {
+    const diff = vi.spyOn(github, 'getDiff')
+    llm = fakeLlm(() => {
+      github.revision.headSha = 'sha-2'
+      return { comments: [finding()], usage }
+    })
+    const record = await reviewPullRequest(pr(), deps())
+
+    expect(diff).toHaveBeenCalledWith('acme', 'widgets', 'b'.repeat(40), 'sha-1')
+    expect(record!.status).toBe('skipped')
+    expect(github.created).toHaveLength(0)
+  })
+
+  it('does not retry a rejected review as plain text after a push', async () => {
+    const create = vi.spyOn(github, 'createReview').mockImplementationOnce(async () => {
+      github.revision.headSha = 'sha-2'
+      throw Object.assign(new Error('Unprocessable'), { status: 422 })
+    })
+    const record = await reviewPullRequest(pr(), deps())
+
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(record!.status).toBe('skipped')
+    expect(github.created).toHaveLength(0)
+  })
+
   it('ignores a redelivered webhook for a commit that was already reviewed', async () => {
     await reviewPullRequest(pr(), deps())
     const again = await reviewPullRequest(pr(), deps())
@@ -95,6 +141,7 @@ describe('reviewPullRequest', () => {
 
   it('does not repeat a comment on a later push of the same pull request', async () => {
     await reviewPullRequest(pr({ headSha: 'sha-1' }), deps())
+    github.revision.headSha = 'sha-2'
     const second = await reviewPullRequest(pr({ headSha: 'sha-2' }), deps())
 
     expect(github.created).toHaveLength(1)

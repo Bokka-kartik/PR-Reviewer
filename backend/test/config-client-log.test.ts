@@ -50,20 +50,29 @@ describe('loadConfig', () => {
 function fakeOctokit() {
   const request = vi.fn()
   const createReview = vi.fn().mockResolvedValue({})
-  const octokit = { request, rest: { pulls: { createReview } } } as unknown as Octokit
-  return { client: githubClient(octokit), request, createReview }
+  const get = vi.fn()
+  const octokit = { request, rest: { pulls: { get, createReview } } } as unknown as Octokit
+  return { client: githubClient(octokit), request, createReview, get }
 }
 
 describe('githubClient', () => {
-  it('asks GitHub for the diff media type and returns the text', async () => {
+  it('reads both current commit IDs from the pull request', async () => {
+    const { client, get } = fakeOctokit()
+    get.mockResolvedValue({ data: { base: { sha: 'base-1' }, head: { sha: 'sha-1' } } })
+
+    expect(await client.getRevision('acme', 'widgets', 7)).toEqual({ baseSha: 'base-1', headSha: 'sha-1' })
+    expect(get).toHaveBeenCalledWith({ owner: 'acme', repo: 'widgets', pull_number: 7 })
+  })
+
+  it('requests the diff between the exact commits and returns the text', async () => {
     const { client, request } = fakeOctokit()
     request.mockResolvedValue({ data: 'diff --git a/x b/x\n' })
 
-    expect(await client.getDiff('acme', 'widgets', 7)).toBe('diff --git a/x b/x\n')
-    expect(request).toHaveBeenCalledWith('GET /repos/{owner}/{repo}/pulls/{pull_number}', {
+    expect(await client.getDiff('acme', 'widgets', 'base-1', 'sha-1')).toBe('diff --git a/x b/x\n')
+    expect(request).toHaveBeenCalledWith('GET /repos/{owner}/{repo}/compare/{basehead}', {
       owner: 'acme',
       repo: 'widgets',
-      pull_number: 7,
+      basehead: 'base-1...sha-1',
       headers: { accept: 'application/vnd.github.diff' },
     })
   })
