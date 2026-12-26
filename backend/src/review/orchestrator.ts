@@ -83,12 +83,15 @@ export async function reviewPullRequest(pr: PullRequestRef, deps: ReviewDeps): P
     if (pr.labels.some((label) => label.toLowerCase() === SKIP_LABEL)) return await skip(`labelled ${SKIP_LABEL}`)
 
     if (!pr.baseSha || !/^[0-9a-f]{40}$/i.test(pr.baseSha)) return await skip('missing trusted default-branch base')
+    const superseded = 'pull request revision changed'
+    if (!(await isCurrent(pr, deps.github))) return await skip(superseded)
+
     const configText = await deps.github.getFile(pr.owner, pr.repo, CONFIG_PATH, pr.baseSha)
     const { config, warning } = parseRepoConfig(configText)
     if (!config.enabled) return await skip(`disabled in ${CONFIG_PATH}`)
     if (pr.draft && !config.reviewDrafts) return await skip('draft pull request')
 
-    const diffText = await deps.github.getDiff(pr.owner, pr.repo, pr.number)
+    const diffText = await deps.github.getDiff(pr.owner, pr.repo, pr.baseSha, pr.headSha)
     const { reviewable, skipped } = filterFiles(parseDiff(diffText), config.ignore)
     if (reviewable.length === 0) return await skip('no reviewable files in this change')
 
@@ -128,8 +131,10 @@ export async function reviewPullRequest(pr: PullRequestRef, deps: ReviewDeps): P
       configWarning: warning,
     })
 
+    if (!(await isCurrent(pr, deps.github))) return await skip(superseded)
     if (validation.comments.length > 0) {
-      await postReview(pr, validation.comments, summary, deps)
+      const posted = await postReview(pr, validation.comments, summary, deps)
+      if (!posted) return await skip(superseded)
     }
 
     log.info('review completed', { ...key, comments: validation.comments.length, chunks: chunks.length })
@@ -181,6 +186,12 @@ async function runChunks(chunkTexts: string[], pr: PullRequestRef, config: RepoC
   return { raw, usage, failedChunks }
 }
 
+async function isCurrent(pr: PullRequestRef, github: GitHubClient): Promise<boolean> {
+  if (!pr.baseSha || !pr.headSha) throw new Error('Missing pull request revision')
+  const current = await github.getRevision(pr.owner, pr.repo, pr.number)
+  return current.baseSha === pr.baseSha && current.headSha === pr.headSha
+}
+
 function formatComment(c: ReviewComment): string {
   return `**${SEVERITY_LABEL[c.severity]}**\n\n${c.body}`
 }
@@ -196,10 +207,12 @@ async function postReview(pr: PullRequestRef, comments: ReviewComment[], summary
   } catch (e) {
     // 422 means GitHub rejected a line position. Post everything as one plain comment instead of losing it.
     if ((e as { status?: number }).status !== 422) throw e
+    if (!(await isCurrent(pr, deps.github))) return false
     deps.log.warn('inline comments rejected, posting as plain text', { pr: pr.number })
     const list = comments.map((c) => `- \`${c.path}:${c.line}\` ${formatComment(c).replace(/\n+/g, ' ')}`).join('\n')
     await deps.github.createReview({ ...base, body: `${summary}\n\n${list}`, comments: [] })
   }
+  return true
 }
 
 function buildSummary(info: {
