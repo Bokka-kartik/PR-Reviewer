@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 614" width="1000" height="614"
+     role="img" aria-labelledby="title desc">
+  <title id="title">How PR Reviewer handles a pull request</title>
+  <desc id="desc">GitHub gets a 202 after signature verification and queueing. MongoDB prevents duplicate work. The job reads the base policy and pinned diff, filters files and sends chunks to Claude. Valid findings go to GitHub. The dashboard reads the saved result through the API.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path fill="#52514e" d="M0 0 10 5 0 10Z"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; font-size: 19px; fill: #52514e; text-anchor: middle }
+      .name { font-size: 23px; font-weight: 650; fill: #0b0b0b }
+      .edge { stroke: #52514e; stroke-width: 2.2; fill: none; marker-end: url(#arrow) }
+      .node { fill: white; stroke: #686c75; stroke-width: 1.6 }
+      .icon { stroke: #184f95; stroke-width: 2.3; fill: none; stroke-linecap: round; stroke-linejoin: round }
+      .optional { stroke-dasharray: 6 5 }
+      .light { fill: white }
+    </style>
+  </defs>
+  <rect width="1000" height="614" fill="#f2f2ef" rx="12"/>
+
+  <g id="delivery">
+    <rect class="node" x="24" y="26" width="236" height="98" rx="8"/>
+    <path class="icon" d="M72 56v13a4 4 0 1 1-4-4 4 4 0 0 1 4 4m0-13a4 4 0 1 0-8 0 4 4 0 0 0 8 0 M72 64q13 0 13-6m4-4a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/>
+    <text class="name" x="163" y="69">GitHub</text>
+    <text x="142" y="98">Pull request opened</text>
+    <path class="edge" d="M260 65H379"/>
+    <text x="321" y="53">PR event</text>
+    <path class="edge" d="M382 105H263"/>
+    <text x="321" y="94">202</text>
+  </g>
+  <g id="webhook">
+    <rect class="node" x="382" y="26" width="236" height="98" rx="8"/>
+    <text class="name" x="500" y="69">POST /webhook</text>
+    <text x="500" y="98">Verify signature</text>
+    <path class="edge" d="M618 75H737"/>
+    <text x="679" y="62">enqueue</text>
+  </g>
+  <g id="queue">
+    <rect class="node" x="740" y="26" width="236" height="98" rx="8"/>
+    <path class="icon" d="M774 53h24v6h-24z M774 65h20m-20 6h15"/>
+    <text class="name" x="878" y="69">Job queue</text>
+    <text x="858" y="98">Runs in memory</text>
+    <path class="edge" d="M858 124v91"/>
+    <text x="777" y="177">claim head SHA</text>
+  </g>
+  <g id="claim">
+    <rect class="node" x="740" y="218" width="236" height="98" rx="8"/>
+    <text class="name" x="858" y="260">MongoDB</text>
+    <text x="858" y="290">One run per PR head</text>
+    <path class="edge optional" d="M858 316v35"/>
+    <text x="858" y="378">Duplicate? Stop here.</text>
+    <path class="edge" d="M740 267H621"/>
+    <text x="679" y="253">claimed</text>
+  </g>
+  <g id="prepare">
+    <rect x="382" y="218" width="236" height="98" rx="8" fill="#184f95"/>
+    <text class="name light" x="500" y="260">Review job</text>
+    <text class="light" x="500" y="290">Check both revisions</text>
+    <path class="edge" d="M500 218v-32q0-12-12-12H154q-12 0-12-12v-35"/>
+    <text x="321" y="161">fetch base policy + pinned diff</text>
+    <path class="edge" d="M382 267H263"/>
+    <text x="321" y="253">filter + split</text>
+  </g>
+  <g id="model">
+    <rect class="node" x="24" y="218" width="236" height="98" rx="8"/>
+    <path class="icon" d="M76 237q0 14 14 14-14 0-14 14 0-14-14-14 14 0 14-14Z"/>
+    <text class="name" x="160" y="260">Claude</text>
+    <text x="142" y="290">One call per chunk</text>
+    <path class="edge" d="M142 316v93"/>
+    <text x="224" y="370">submit_review</text>
+  </g>
+  <g id="validation">
+    <rect x="24" y="412" width="236" height="98" rx="8" fill="#e3effe" stroke="#184f95" stroke-width="2"/>
+    <text class="name" x="142" y="454">Check findings</text>
+    <text x="142" y="484">Line, severity, repeats</text>
+    <path class="edge" d="M260 461H379"/>
+    <text x="321" y="447">accepted</text>
+    <path class="edge optional" d="M142 510v43q0 12 12 12h521q12 0 12-12v-46q0-12 12-12h38"/>
+    <text x="414" y="551">No findings? Save without posting.</text>
+  </g>
+  <g id="post">
+    <rect class="node" x="382" y="412" width="236" height="98" rx="8"/>
+    <text class="name" x="500" y="454">GitHub review</text>
+    <text x="500" y="484">Inline or text on 422</text>
+    <path class="edge" d="M618 461H737"/>
+    <text x="679" y="447">save run</text>
+  </g>
+  <g id="results">
+    <rect class="node" x="740" y="412" width="236" height="98" rx="8"/>
+    <text class="name" x="858" y="454">MongoDB</text>
+    <text x="858" y="484">Findings + tokens</text>
+    <path class="edge" d="M858 510v50"/>
+    <text x="902" y="542">via API</text>
+    <text class="name" x="858" y="590">React dashboard</text>
+  </g>
+</svg>

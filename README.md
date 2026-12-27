@@ -37,21 +37,15 @@ Taken from demo mode (fake data).
 
 ## How a review works
 
-```mermaid
-flowchart LR
-    GH[GitHub] -->|"pull_request webhook"| W["POST /webhook<br/>verify signature"]
-    W -->|"202 immediately"| GH
-    W --> Q[Job queue]
-    Q --> C{"claim commit<br/>in MongoDB"}
-    C -->|"already handled"| X[ignore]
-    C --> D["fetch diff + .pr-reviewer.yml"]
-    D --> F["parse, drop lockfiles/binaries,<br/>split into chunks"]
-    F --> L["Claude: one call per chunk<br/>(structured tool output)"]
-    L --> V["validate: real line? new? severe enough?"]
-    V --> P["post one review<br/>with inline comments"]
-    P --> S[(MongoDB: result, tokens, comments)]
-    S --> UI[Dashboard]
-```
+Follow one warning from a signed webhook to the dashboard. See what happens if GitHub rejects the
+inline comment or a new push changes the pull request.
+
+![PR Reviewer verifies a webhook, claims a commit in MongoDB, sends filtered changes to Claude and checks findings before posting a review. The dashboard reads the saved result through the API.](docs/architecture/overview.svg)
+
+[Interactive walkthrough](docs/architecture/walkthrough.html) · [Architecture notes and source](docs/architecture/README.md)
+
+Open `walkthrough.html` locally in a browser. On GitHub, choose **Download raw file** first.
+The simulation runs offline without accounts or services.
 
 1. **Webhook.** GitHub sends `pull_request` events (opened, synchronize, reopened, ready_for_review). The
    handler verifies the HMAC signature, enqueues the work and answers `202` at once, because GitHub gives up
