@@ -2,9 +2,11 @@
 
 [Walkthrough](walkthrough.html) · [System diagram](overview.svg) · Source snapshot [84d54352](https://github.com/Bokka-kartik/PR-Reviewer/commit/84d543524c574fa01f48d4247f37e91c0ddc784e)
 
+Select a component to inspect its role and source. **Play** follows each transfer and **Pause** holds its position. With reduced motion enabled, follow the highlighted arrow and the sender and recipient named beneath it.
+
 Open `walkthrough.html` locally after cloning the repository or using **Download raw file** on GitHub.
 The simulation uses fixed messages. It makes no requests and needs no running services.
-Choose a path, then select a step or use **Next**. **Play** toggles playback and **Reset** returns to
+Choose a path, then select a step or use **Step**. **Play** toggles playback and **Reset** returns to
 the first step of the selected path. Use Tab to reach controls and arrow keys to switch paths.
 
 ## What does a 202 mean?

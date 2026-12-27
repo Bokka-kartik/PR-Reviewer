@@ -87,7 +87,7 @@
   #notes p { margin: 0; max-width: 74ch }
   code { font: .93em var(--mono); color: var(--accent) }
   .pinned { position: sticky; top: 0; z-index: 2 }
-  .step { scroll-margin-top: var(--clearance, 8px) }
+  summary, .step { scroll-margin-top: var(--clearance, 8px) }
   #chart { --caption: clamp(204px, 28%, 260px) }
   .columns, .step {
     display: grid; grid-template-columns: var(--caption) repeat(var(--lanes), minmax(0, 1fr));
@@ -161,6 +161,51 @@
     input:checked + label, .step[aria-current] { outline: 2px solid Highlight; outline-offset: -3px }
     .signal .line, .signal::before, .track .filled { forced-color-adjust: none; background: CanvasText; color: CanvasText }
   }
+  .map-help { margin: 16px 0 2px; color: var(--faint); font-size: .875rem }
+  .map {
+    position: relative; isolation: isolate; display: grid; align-items: center;
+    justify-items: center;
+    grid-template-areas: var(--wide); grid-template-columns: repeat(var(--wide-cols), minmax(0,1fr)); grid-auto-rows: minmax(72px,auto); row-gap: 48px;
+    margin-top: 6px; padding: 10px 0; border-block: 1px solid var(--rule);
+  }
+  .map > svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1 }
+  .wire { fill: none; stroke: var(--rail); stroke-width: 1.4; stroke-dasharray: 3 5 }
+  #route { fill: none; stroke: var(--accent); stroke-width: 3 }
+  #arrow path { fill: var(--accent); stroke: none }
+  #parcel { fill: var(--ink); stroke: var(--paper); stroke-width: 2.5 }
+  .station {
+    display: flex; flex-direction: column; gap: 3px; padding: 9px 5px;
+    min-height: 54px; background: var(--paper); width: min(78%, 170px);
+    color: var(--ink); text-align: center; line-height: 1.2;
+  }
+  .station[hidden] { display: none }
+  .station svg { width: 19px; height: 19px; }
+  .station[data-end="from"] { border: 2px solid var(--accent); color: var(--accent) }
+  .station[data-end="to"] { border: 2px solid var(--accent); background: var(--accent); color: white }
+  .station[aria-expanded=true] { text-decoration: underline; text-underline-offset: 3px }
+  #inspector { padding: 12px 0; border-bottom: 1px solid var(--rule) }
+  #inspector strong, #inspector code { display: block }
+  #inspector p { margin: 4px 0 }
+  #inspector button { float: right; margin: 0 3px 4px 12px }
+  #handoff { margin: 0 0 8px; font: 600 .875rem/1.4 var(--mono); color: var(--accent) }
+  #chart { margin: 0 0 16px }
+  summary { cursor: pointer; padding: 12px 4px; min-height: 44px; color: var(--accent); font-weight: 600 }
+  summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+  .step:focus-visible { outline-offset: -3px }
+  @media (max-width: 660px) {
+    .station { font-size: .8125rem; width: 83%; min-height: 59px }
+    .map { row-gap: 23px; grid-auto-rows: minmax(62px,auto) }
+    .map-help { margin-top: 12px }
+  }
+  @media (max-width: 480px) {
+    .map { grid-template-areas: var(--compact); grid-template-columns: repeat(var(--compact-cols),minmax(0,1fr)); grid-template-rows: none; grid-auto-rows: minmax(56px,auto); gap: 22px 0 }
+    .station { width: min(72%,135px); min-height: 54px }
+  }
+  @media (forced-colors: active) {
+    #route, .wire { stroke: CanvasText }
+    #parcel, #arrow path { fill: CanvasText }
+    .station[data-end="to"] { outline: 3px double Highlight }
+  }
 </style>
   </head>
   <body>
@@ -192,21 +237,53 @@
             <span>Play</span>
           </button>
           <button id="next">
-            Next<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+            Step<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
           </button>
           <button id="reset">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7" /></svg>Reset
           </button>
         </div>
       </div>
+      <p class="map-help" id="map-help">Follow the arrow, or select a component to inspect its role.</p>
+      <div class="map" role="group" aria-label="PR-Reviewer walkthrough components" aria-describedby="map-help">
+        <svg aria-hidden="true">
+          <defs>
+            <marker
+              id="arrow"
+              markerWidth="8"
+              markerHeight="8"
+              refX="7"
+              refY="4"
+              orient="auto"
+              markerUnits="userSpaceOnUse"
+            >
+              <path d="M0 0L8 4L0 8Z" />
+            </marker>
+          </defs>
+          <g id="connections"></g>
+          <path id="route" marker-end="url(#arrow)" />
+          <circle id="parcel" r="5" />
+        </svg>
+      </div>
+      <aside id="inspector" aria-label="Component details" hidden>
+        <button id="close-inspector">Close</button><strong></strong>
+        <p></p>
+        <code></code>
+      </aside>
       <section class="story" aria-live="polite" aria-atomic="true" aria-label="Current step">
         <div class="progress">
           <span id="count"></span>
           <div class="track" aria-hidden="true"></div>
         </div>
-        <div id="notes"></div>
+        <div>
+          <p id="handoff"></p>
+          <div id="notes"></div>
+        </div>
       </section>
-      <div id="chart" role="group" aria-label="Pull request review sequence"></div>
+      <details>
+        <summary id="sequence-title">Explore the steps</summary>
+        <div id="chart" role="group" aria-label="Pull request review sequence"></div>
+      </details>
       <footer>
         Offline simulation using the review test fixture. No GitHub, Claude or database requests are made.
       </footer>
@@ -281,8 +358,7 @@
   const next = get("#next");
   const track = get(".track");
   const notes = get("#notes");
-  const story = get(".story");
-  let steps, actors, position, timer;
+  let steps, actors, position;
 
   function icon(path) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -300,6 +376,247 @@
     node.textContent = text;
     return node;
   }
+
+  const components = {
+    "GitHub": [
+      "GitHub",
+      "Delivers the event and receives the validated review against the pinned commit.",
+      "backend/src/github/client.ts"
+    ],
+    "App": [
+      "Express API",
+      "Verifies signed events on POST /webhook and queues reviews. The dashboard reads a saved review through GET /api/reviews/:id.",
+      "backend/src/app.ts · backend/src/api/router.ts"
+    ],
+    "Queue": [
+      "Work queue",
+      "Accepts the review job so the webhook can acknowledge delivery before analysis finishes.",
+      "backend/src/queue.ts"
+    ],
+    "Job": [
+      "Review job",
+      "Pins revisions and checks locations and prior comments before it posts a result.",
+      "backend/src/review/orchestrator.ts"
+    ],
+    "Mongo": [
+      "Review store",
+      "Claims a review per commit and stores its completed result.",
+      "backend/src/store/mongo.ts"
+    ],
+    "Claude": [
+      "Model call",
+      "Returns proposed findings for numbered diff chunks; validation happens in the job.",
+      "backend/src/review/anthropic.ts"
+    ],
+    "UI": [
+      "Dashboard",
+      "Loads the saved review results through the application API.",
+      "frontend/"
+    ]
+  };
+  const layouts = {
+    "default": [
+      [
+        [
+          "UI",
+          "App",
+          "Queue"
+        ],
+        [
+          ".",
+          "GitHub",
+          "Job"
+        ],
+        [
+          ".",
+          "Mongo",
+          "Claude"
+        ]
+      ],
+      [
+        [
+          "UI",
+          "App"
+        ],
+        [
+          "GitHub",
+          "Queue"
+        ],
+        [
+          "Mongo",
+          "Job"
+        ],
+        [
+          ".",
+          "Claude"
+        ]
+      ]
+    ]
+  };
+  const map = get(".map");
+  const route = get("#route");
+  const parcel = get("#parcel");
+  const inspector = get("#inspector");
+  const stations = new Map();
+  let wires = [];
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const duration = 5800;
+  let length = 0, elapsed = 0, started = 0, frame = null, inspected = null;
+
+  function closeInspector() {
+    if (inspected) stations.get(inspected).setAttribute("aria-expanded", "false");
+    inspected = null;
+    inspector.hidden = true;
+  }
+
+  function inspect(actor) {
+    const wasOpen = inspected === actor;
+    stop();
+    closeInspector();
+    if (wasOpen) return;
+    inspected = actor;
+    stations.get(actor).setAttribute("aria-expanded", "true");
+    const [name, description, source] = components[actor];
+    inspector.querySelector("strong").textContent = name;
+    inspector.querySelector("p").textContent = description;
+    inspector.querySelector("code").textContent = source;
+    inspector.hidden = false;
+  }
+
+  for (const [actor, [name]] of Object.entries(components)) {
+    const button = document.createElement("button");
+    button.className = "station";
+    button.dataset.actor = actor;
+    button.setAttribute("aria-controls", "inspector");
+    button.setAttribute("aria-expanded", "false");
+    button.append(icon(symbols[actor]), name);
+    button.addEventListener("click", () => inspect(actor));
+    stations.set(actor, button);
+    map.append(button);
+  }
+  get("#close-inspector").addEventListener("click", () => {
+    const button = stations.get(inspected);
+    closeInspector();
+    button.focus();
+  });
+
+  function placeStations(scenario) {
+    const [wide, compact] = layouts[scenario] || layouts.default;
+    const names = Object.keys(components);
+    function areas(rows) {
+      return rows.map(row => '"' + row.map(name => name === "." ? "." : "n" + names.indexOf(name)).join(" ") + '"').join(" ");
+    }
+    map.style.setProperty("--wide", areas(wide));
+    map.style.setProperty("--compact", areas(compact));
+    map.style.setProperty("--wide-cols", wide[0].length);
+    map.style.setProperty("--compact-cols", compact[0].length);
+    const shown = new Set(wide.flat());
+    for (const [name, station] of stations) {
+      station.hidden = !shown.has(name);
+      station.style.gridArea = "n" + names.indexOf(name);
+    }
+    wires = [];
+    for (const trace of Object.values(paths)) {
+      for (const [from,to] of trace) {
+        if (!shown.has(from) || !shown.has(to)) continue;
+        if (!wires.some(([a,b]) => (a === from && b === to) || (a === to && b === from))) wires.push([from,to]);
+      }
+    }
+  }
+
+  // Prefer a direct connection. If a third component blocks it, use the
+  // shortest clear lane between rows or columns, including the outer margins.
+  function pathBetween(from, to) {
+    const area = map.getBoundingClientRect();
+    const boxes = [...stations].filter(([, button]) => !button.hidden).map(([name, button]) => {
+      const r = button.getBoundingClientRect();
+      const x = r.x - area.x, y = r.y - area.y - map.clientTop;
+      return { name, x: x + r.width / 2, y: y + r.height / 2, w: r.width / 2, h: r.height / 2 };
+    });
+    const source = boxes.find(b => b.name === from), target = boxes.find(b => b.name === to);
+    const others = boxes.filter(b => b !== source && b !== target);
+    const point = (x, y) => ({x, y});
+    const distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+    function crosses(a, b, box) {
+      let low = 0, high = 1;
+      for (const [axis, half] of [["x", box.w], ["y", box.h]]) {
+        const delta = b[axis] - a[axis], offset = box[axis] - a[axis];
+        if (!delta) { if (Math.abs(offset) > half + 3) return false; continue; }
+        const p = (offset - half - 3) / delta, q = (offset + half + 3) / delta;
+        low = Math.max(low, Math.min(p,q));
+        high = Math.min(high, Math.max(p,q));
+      }
+      return low <= high;
+    }
+    function extend(box, next) {
+      const dx = next.x - box.x, dy = next.y - box.y;
+      const t = Math.min(box.w / Math.abs(dx), box.h / Math.abs(dy)) + 3 / distance(box,next);
+      return point(box.x + t * dx, box.y + t * dy);
+    }
+    function gutters(axis, extent) {
+      const centers = [...new Set(boxes.map(b => Math.round(b[axis])))].sort((a,b) => a-b);
+      return [4, ...centers.slice(1).map((v,i) => (v+centers[i])/2), extent-4];
+    }
+    const candidates = [[source,target]];
+    if (others.some(box => crosses(source,target,box))) {
+      for (const y of gutters("y", area.height)) candidates.push([source,point(source.x,y),point(target.x,y),target]);
+      for (const x of gutters("x", area.width)) candidates.push([source,point(x,source.y),point(x,target.y),target]);
+    }
+    let best = null, min = Infinity;
+    for (const candidate of candidates) {
+      const pts = candidate.filter((p,i) => !i || distance(p,candidate[i-1]) > 1);
+      if (pts.length < 2) continue;
+      const clipped = [...pts];
+      clipped[0] = extend(source,pts[1]);
+      clipped[clipped.length-1] = extend(target,pts[pts.length-2]);
+      // A bend inside an endpoint would make the connector double back.
+      if (pts.length > 2 && (distance(source,pts[1]) <= distance(source,clipped[0]) || distance(target,pts.at(-2)) <= distance(target,clipped.at(-1)))) continue;
+      let cost = 0;
+      for (let i=1; i<clipped.length; i++) {
+        cost += distance(clipped[i-1],clipped[i]);
+        if (others.some(box => crosses(clipped[i-1],clipped[i],box))) cost += 100000;
+      }
+      if (cost < min) { best = clipped; min = cost; }
+    }
+    return best.map((p,i) => (i ? "L" : "M") + p.x + " " + p.y).join(" ");
+  }
+
+  function drawParcel() {
+    parcel.style.display = reduced.matches ? "none" : "";
+    if (reduced.matches) return;
+    const point = route.getPointAtLength(length * Math.min(elapsed / 2500, 1));
+    parcel.setAttribute("cx", point.x);
+    parcel.setAttribute("cy", point.y);
+  }
+
+  function drawMap() {
+    const [from, to] = steps[position];
+    const back = get("#connections");
+    back.replaceChildren(...wires.map(([a,b]) => {
+      const path = document.createElementNS(route.namespaceURI, "path");
+      path.setAttribute("class", "wire");
+      path.setAttribute("d", pathBetween(a,b));
+      return path;
+    }));
+    route.setAttribute("d", pathBetween(from, to));
+    length = route.getTotalLength();
+    drawParcel();
+  }
+  // Keep the explanation visible when readers select a later step.
+  const story = get(".story");
+  function fitStory() {
+    const height = story.offsetHeight;
+    const fits = height * 2 < innerHeight;
+    story.classList.toggle("pinned", fits);
+    get("details").style.setProperty("--clearance", (fits ? height + 8 : 8) + "px");
+  }
+  window.addEventListener("resize", fitStory);
+  new ResizeObserver(fitStory).observe(story);
+
+  const observer = new ResizeObserver(drawMap);
+  observer.observe(map);
+  for (const station of stations.values()) observer.observe(station);
+  reduced.addEventListener("change", drawParcel);
 
   // One button per message keeps the same reading and tab order on both layouts.
   function message([from, to, label], index) {
@@ -344,8 +661,10 @@
   }
 
   function choosePath() {
-    stop();
-    steps = paths[get("input:checked").id];
+    closeInspector();
+    const scenario = get("input:checked").id;
+    steps = paths[scenario];
+    placeStations(scenario);
     actors = Object.keys(symbols).filter(name => steps.some(([a, b]) => name === a || name === b));
     const columns = document.createElement("div");
     columns.className = "columns";
@@ -360,14 +679,21 @@
     chart.replaceChildren(columns, ...steps.map(message));
     track.replaceChildren(...steps.map(() => span("")));
     notes.replaceChildren(...steps.map(note));
-    show(0);
+    get("#sequence-title").textContent = "Explore all " + steps.length + " steps";
+    seek(0);
   }
 
   function show(index) {
     position = index;
     const [from, to] = steps[index];
     const last = index === steps.length - 1;
-    if (last) stop();
+    elapsed = 0;
+    for (const [name, button] of stations) {
+      if (name === from || name === to) button.dataset.end = name === from ? "from" : "to";
+      else delete button.dataset.end;
+    }
+    get("#handoff").textContent = components[from][0] + " → " + components[to][0] + " · " + steps[index][2];
+    drawMap();
     next.disabled = last;
     get("#count").textContent = "Step " + (index + 1) + " of " + steps.length;
     chart.querySelectorAll(".actor").forEach((heading, i) => {
@@ -382,34 +708,43 @@
     });
   }
 
+
+  function setPlayLabel(running) {
+    play.querySelector("span").textContent = running ? "Pause" : elapsed >= duration && position === steps.length - 1 ? "Replay" : "Play";
+    play.querySelector("path").setAttribute("d", running ? "M4 3h4v14H4z M12 3h4v14h-4z" : "M4 2 18 10 4 18Z");
+  }
+
   function stop() {
-    clearInterval(timer);
-    timer = null;
-    play.querySelector("span").textContent = "Play";
-    play.querySelector("path").setAttribute("d", "M4 2 18 10 4 18Z");
+    if (frame !== null) cancelAnimationFrame(frame);
+    frame = null;
+    setPlayLabel(false);
   }
 
   function seek(index) {
     stop();
+    closeInspector();
     show(index);
+    setPlayLabel(false);
   }
 
-  // Keep the explanation in view only when half the screen remains for steps.
-  function fitStory() {
-    const height = story.offsetHeight;
-    const fits = height * 2 < innerHeight;
-    story.classList.toggle("pinned", fits);
-    chart.style.setProperty("--clearance", (fits ? height + 8 : 8) + "px");
+  function tick(now) {
+    elapsed = Math.min(now - started, duration);
+    if (!reduced.matches) drawParcel();
+    if (elapsed >= duration) {
+      if (position === steps.length - 1) return stop();
+      show(position + 1);
+      started = now;
+    }
+    frame = requestAnimationFrame(tick);
   }
-  window.addEventListener("resize", fitStory);
-  new ResizeObserver(fitStory).observe(story);
 
   play.addEventListener("click", () => {
-    if (timer) return stop();
-    if (position === steps.length - 1) show(0);
-    play.querySelector("span").textContent = "Pause";
-    play.querySelector("path").setAttribute("d", "M4 3h4v14H4z M12 3h4v14h-4z");
-    timer = setInterval(() => show(position + 1), 6500);
+    if (frame !== null) return stop();
+    closeInspector();
+    if (elapsed >= duration && position === steps.length - 1) show(0);
+    started = performance.now() - elapsed;
+    setPlayLabel(true);
+    frame = requestAnimationFrame(tick);
   });
   next.addEventListener("click", () => seek(position + 1));
   get("#reset").addEventListener("click", () => seek(0));
