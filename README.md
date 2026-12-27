@@ -11,6 +11,9 @@ Setup for a real GitHub App: [SETUP.md](docs/SETUP.md).
 New here? Follow the [setup walkthrough](docs/SETUP.md), which covers demo mode, GitHub App setup, cost controls,
 and the first review.
 
+**[Open interactive walkthrough](docs/architecture/walkthrough.html)** · Trace a webhook through the review queue and validated posting.
+On GitHub, select **Download raw file** (the down arrow), open the saved HTML in your browser and press **Play**. From a checkout, open `docs/architecture/walkthrough.html` directly. It runs offline.
+
 ## See it in 2 minutes (no accounts needed)
 
 Demo mode runs the real backend with fake reviews, so you can explore the dashboard without a GitHub App, an Anthropic
@@ -37,21 +40,16 @@ Taken from demo mode (fake data).
 
 ## How a review works
 
-```mermaid
-flowchart LR
-    GH[GitHub] -->|"pull_request webhook"| W["POST /webhook<br/>verify signature"]
-    W -->|"202 immediately"| GH
-    W --> Q[Job queue]
-    Q --> C{"claim commit<br/>in MongoDB"}
-    C -->|"already handled"| X[ignore]
-    C --> D["fetch diff + .pr-reviewer.yml"]
-    D --> F["parse, drop lockfiles/binaries,<br/>split into chunks"]
-    F --> L["Claude: one call per chunk<br/>(structured tool output)"]
-    L --> V["validate: real line? new? severe enough?"]
-    V --> P["post one review<br/>with inline comments"]
-    P --> S[(MongoDB: result, tokens, comments)]
-    S --> UI[Dashboard]
-```
+Follow one warning from a signed webhook to the dashboard. See what happens if GitHub rejects the
+inline comment or a new push changes the pull request.
+
+[Architecture notes and sources](docs/architecture/README.md)
+
+<details>
+<summary>Static architecture diagram</summary>
+
+<img src="docs/architecture/overview.svg" width="580" alt="PR Reviewer verifies a webhook, claims a commit in MongoDB, sends filtered changes to Claude and checks findings before posting a review. The dashboard reads the saved result through the API.">
+</details>
 
 1. **Webhook.** GitHub sends `pull_request` events (opened, synchronize, reopened, ready_for_review). The
    handler verifies the HMAC signature, enqueues the work and answers `202` at once, because GitHub gives up
